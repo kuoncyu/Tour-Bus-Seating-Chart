@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>遊覽車座位配置軟體</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* 自訂列印時的樣式調整 */
+    @media print {
+      body { background-color: white !important; }
+      .print-hidden { display: none !important; }
+      .print-border-none { border: none !important; }
+      .print-shadow-none { box-shadow: none !important; }
+      .print-rounded-none { border-radius: 0 !important; }
+      .print-overflow-visible { overflow: visible !important; }
+      .print-p-0 { padding: 0 !important; }
+      /* 強制背景顏色在列印時顯示 (Chrome/Edge/Safari 支援) */
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen bg-gray-100 font-sans overflow-hidden">
+
+  <!-- 頂部導覽列 -->
+  <header class="bg-white shadow-sm border-b px-6 py-4 flex justify-between items-center print-hidden shrink-0 z-10 relative">
+    <div class="flex items-center gap-3">
+      <div class="bg-blue-600 p-2 rounded-lg text-white">
+        <!-- Bus Icon -->
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+      </div>
+      <div>
+        <h1 class="text-xl font-bold text-gray-800 tracking-wide">遊覽車客運有限公司</h1>
+        <p class="text-sm text-gray-500 font-medium">座位配置軟體 </p>
+      </div>
+    </div>
+    <div class="flex items-center gap-4">
+      <div class="flex items-center gap-2 bg-blue-50 text-blue-700 px-4 py-2 rounded-full font-semibold">
+        <!-- Users Icon -->
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span id="passenger-count-display">目前人數: 0 / 41</span>
+      </div>
+      <button id="btn-clear" class="flex items-center gap-2 px-4 py-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors font-medium">
+        <!-- Trash Icon -->
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+        清空座位
+      </button>
+      <button id="btn-print" class="flex items-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors font-medium shadow-sm">
+        <!-- Printer Icon -->
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
+        列印 / 匯出 PDF
+      </button>
+    </div>
+  </header>
+
+  <!-- 主要內容區 -->
+  <div class="flex flex-1 overflow-hidden print-overflow-visible">
+    
+    <!-- 左側：遊覽車座位表 (支援捲動) -->
+    <div class="flex-1 overflow-y-auto p-6 md:p-10 print-p-0 print-overflow-visible flex justify-center items-start pb-32">
+      
+      <div class="w-full max-w-2xl bg-white rounded-3xl p-6 md:p-8 border-4 border-gray-800 shadow-xl print-shadow-none print-border-none print-rounded-none relative h-fit">
+        
+        <div class="flex justify-between items-end mb-6 pb-2 border-b-2 border-gray-300">
+          <div class="w-16 h-16 border-2 border-gray-400 rounded-full flex items-center justify-center font-bold text-gray-500 text-lg bg-gray-50">司機</div>
+          <div class="text-2xl font-bold tracking-widest text-gray-400 select-none">車頭方向 ⬆</div>
+          <div class="w-16"></div> <!-- 平衡排版用 -->
+        </div>
+
+        <!-- 座位網格系統 -->
+        <!-- 總共 6 欄: [左窗] [左走道] [左標籤] [右標籤] [右走道] [右窗] -->
+        <div class="grid grid-cols-[1fr_1fr_40px_40px_1fr_1fr] gap-x-2 md:gap-x-3 gap-y-3" id="seat-grid">
+          
+          <!-- 第 1 排 -->
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">1排</div>
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none"></div>
+          <div class="col-span-2 row-span-2 bg-gray-200 border-2 border-gray-400 flex items-center justify-center font-bold text-2xl tracking-[0.5em] text-gray-700 select-none rounded">前 門</div>
+
+          <!-- 第 2 排 -->
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">2排</div>
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none"></div>
+          <!-- 右側由前門佔用 -->
+
+          <!-- 第 3 排 -->
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">3排</div>
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">1排</div>
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+
+          <!-- 第 4 排 -->
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">4排</div>
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">2排</div>
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+
+          <!-- 第 5 排 -->
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">5排</div>
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">3排</div>
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+
+          <!-- 第 6 排 (左側安全門) -->
+          <div class="col-span-2 bg-red-50 border-2 border-red-300 flex items-center justify-center font-bold text-xl tracking-widest text-red-700 select-none rounded">安 全 門</div>
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none"></div>
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">4排</div>
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+
+          <!-- 第 7 排 -->
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">7排</div>
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">5排</div>
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+
+          <!-- 第 8 排 (右側後門) -->
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">8排</div>
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none"></div>
+          <div class="col-span-2 bg-gray-200 border-2 border-gray-400 flex items-center justify-center font-bold text-xl tracking-widest text-gray-700 select-none rounded">後 門</div>
+
+          <!-- 第 9 排 (右側設施) -->
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">9排</div>
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none"></div>
+          <div class="col-span-2 relative border-2 border-gray-400 bg-gray-100 overflow-hidden rounded">
+            <svg class="absolute inset-0 w-full h-full text-gray-400" preserveAspectRatio="none">
+              <line x1="0" y1="0" x2="100%" y2="100%" stroke="currentColor" stroke-width="2" />
+              <line x1="100%" y1="0" x2="0" y2="100%" stroke="currentColor" stroke-width="2" />
+            </svg>
+          </div>
+
+          <!-- 第 10 排 -->
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">10排</div>
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">9排</div>
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+
+          <!-- 第 11 排 -->
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">11排</div>
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">10排</div>
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+
+          <!-- 第 12 排上方空白 -->
+          <div class="col-span-2"></div>
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none"></div>
+          <div class="flex items-center justify-center text-xs md:text-sm font-bold text-gray-500 select-none">11排</div>
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+
+        </div>
+
+        <!-- 後排 (第12排 - 5人座) -->
+        <div class="mt-6 pt-4 border-t-2 border-gray-200 relative">
+          <div class="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-white px-3 text-sm font-bold text-gray-500">12排</div>
+          <div class="flex justify-between w-full gap-2">
+            <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+            <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+            <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+            <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+            <input type="text" class="seat-input w-full h-12 text-center text-sm md:text-base border-2 rounded transition-all outline-none bg-white border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 placeholder:text-gray-300" placeholder="輸入姓名">
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 右側：留言板面板 (列印時隱藏) -->
+    <div class="w-80 md:w-96 bg-white border-l border-gray-200 flex flex-col shadow-[-4px_0_15px_-3px_rgba(0,0,0,0.05)] z-10 print-hidden shrink-0">
+      <div class="p-4 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
+        <!-- MessageSquare Icon -->
+        <svg class="text-blue-600" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <h2 class="font-bold text-gray-700">留言板 / 行程備註</h2>
+      </div>
+      <div class="flex-1 p-4">
+        <textarea id="message-board" placeholder="在此輸入行程備註、集合時間或注意事項..." class="w-full h-full resize-none outline-none text-gray-700 leading-relaxed border border-gray-200 rounded-lg p-4 bg-yellow-50 focus:bg-white focus:border-blue-400 focus:ring-4 focus:ring-blue-100 transition-colors shadow-inner"></textarea>
+      </div>
+      <div class="p-4 bg-gray-50 border-t border-gray-200 text-xs text-gray-400 text-center">
+        備註內容將會保存在這個面板中，方便您隨時查閱或修改。
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 應用程式邏輯 -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const seatInputs = document.querySelectorAll('.seat-input');
+      const countDisplay = document.getElementById('passenger-count-display');
+      const clearBtn = document.getElementById('btn-clear');
+      const printBtn = document.getElementById('btn-print');
+      const messageBoard = document.getElementById('message-board');
+      const TOTAL_SEATS = 41;
+
+      // 預設留言板內容
+      messageBoard.value = "【注意事項與備註】\n\n集合時間：\n集合地點：\n聯絡人：\n聯絡電話：\n\n備註事項：\n1. 請大家準時集合。\n2. 車上請勿吸菸。";
+
+      // 更新人數統計
+      function updateCount() {
+        let count = 0;
+        seatInputs.forEach(input => {
+          if (input.value.trim() !== '') count++;
+        });
+        countDisplay.textContent = `目前人數: ${count} / ${TOTAL_SEATS}`;
+      }
+
+      // 更新座位樣式 (有無填寫的顏色切換)
+      function updateSeatStyle(input) {
+        if (input.value.trim() !== '') {
+          // 已佔用樣式
+          input.classList.add('bg-blue-50', 'border-blue-400', 'text-blue-900', 'font-medium', 'shadow-sm');
+          input.classList.remove('bg-white', 'border-gray-300', 'placeholder:text-gray-300');
+        } else {
+          // 空位樣式
+          input.classList.remove('bg-blue-50', 'border-blue-400', 'text-blue-900', 'font-medium', 'shadow-sm');
+          input.classList.add('bg-white', 'border-gray-300', 'placeholder:text-gray-300');
+        }
+      }
+
+      // 綁定輸入事件
+      seatInputs.forEach(input => {
+        input.addEventListener('input', (e) => {
+          updateSeatStyle(e.target);
+          updateCount();
+        });
+      });
+
+      // 清空按鈕
+      clearBtn.addEventListener('click', () => {
+        if (confirm("確定要清空所有座位上的姓名嗎？此動作無法復原。")) {
+          seatInputs.forEach(input => {
+            input.value = '';
+            updateSeatStyle(input);
+          });
+          updateCount();
+        }
+      });
+
+      // 列印按鈕
+      printBtn.addEventListener('click', () => {
+        window.print();
+      });
+    });
+  </script>
+</body>
+</html>
